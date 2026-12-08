@@ -1,0 +1,255 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>お天気ナビ</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0;}
+body { font-family: sans-serif; background: linear-gradient(180deg,#4a90d9,#87bfe8); color:#fff; min-height:100vh;}
+.wrap { max-width:480px; margin:0 auto; padding:20px 16px 60px;}
+h1 { font-size:20px; font-weight:normal; text-align:center; margin:8px 0 2px;}
+.date { text-align:center; font-size:13px; opacity:.85; margin-bottom:14px;}
+.big { text-align:center; font-size:84px; line-height:1;}
+.temp { text-align:center; font-size:52px; margin:6px 0 2px;}
+.cond { text-align:center; font-size:17px; margin-bottom:18px;}
+.card { background:rgba(255,255,255,.18); border-radius:14px; padding:14px; margin-bottom:12px;}
+.card h2 { font-size:14px; margin-bottom:8px; opacity:.9;}
+.row { display:flex; justify-content:space-between; font-size:14px; padding:4px 0;}
+.hidden { display:none!important;}
+/* sona panel */
+#sona { background:#101418; color:#e8e8e8; min-height:100vh;}
+#sona.wrap { padding-top:16px;}
+#sona h1 { color:#fff; font-size:19px;}
+.st { text-align:center; font-size:14px; margin:10px 0; padding:10px; border-radius:10px; background:#1d242c;}
+.st.on { background:#5a1616; color:#ffb3b3;}
+.st.rec { background:#14331a; color:#a7e8b0;}
+button { width:100%; padding:14px; font-size:16px; border:none; border-radius:10px; margin:6px 0; background:#2f6fd0; color:#fff;}
+button.sub { background:#39424d;}
+button.danger { background:#b02020;}
+button:disabled { opacity:.45;}
+label { font-size:13px; display:block; margin:10px 0 4px; color:#b9c4cf;}
+input { width:100%; padding:11px; font-size:16px; border-radius:8px; border:1px solid #444; background:#1d242c; color:#fff;}
+#log { font-size:12.5px; line-height:1.65;}
+#log div { border-bottom:1px solid #2a323b; padding:6px 0; word-break:break-all;}
+.note { font-size:12px; color:#8fa0b0; line-height:1.6; margin-top:10px;}
+#count { font-size:44px; text-align:center; color:#ff6b6b; margin:8px 0;}
+audio { width:100%; margin-top:6px;}
+</style>
+</head>
+<body>
+
+<!-- ===== 偽装画面（天気予報） ===== -->
+<div id="weather">
+<div class="wrap">
+<h1 id="wTitle">長和町の天気</h1>
+<div class="date" id="wDate"></div>
+<div class="big">☀️</div>
+<div class="temp">9°</div>
+<div class="cond">晴れ　最高 11° / 最低 -2°</div>
+<div class="card">
+<h2>時間ごとの予報</h2>
+<div class="row"><span>15時</span><span>☀️ 晴れ</span><span>9°</span></div>
+<div class="row"><span>18時</span><span>🌙 晴れ</span><span>4°</span></div>
+<div class="row"><span>21時</span><span>🌙 晴れ</span><span>1°</span></div>
+<div class="row"><span>0時</span><span>🌙 晴れ</span><span>-1°</span></div>
+</div>
+<div class="card">
+<h2>週間予報</h2>
+<div class="row"><span>明日</span><span>⛅ 晴れ時々曇り</span><span>10° / -1°</span></div>
+<div class="row"><span>明後日</span><span>☁️ 曇り</span><span>8° / 0°</span></div>
+<div class="row"><span>金曜</span><span>🌧️ 雨</span><span>7° / 2°</span></div>
+</div>
+<p class="note" style="color:rgba(255,255,255,.75)">お天気ナビ（試作版）</p>
+</div>
+</div>
+
+<!-- ===== sona 本体 ===== -->
+<div id="sona" class="hidden">
+<div class="wrap">
+<h1>sona（試作品）</h1>
+<div class="st" id="status">待機していません</div>
+<div id="count" class="hidden"></div>
+
+<button id="btnListen">聞き取り開始（ワード待機）</button>
+<button id="btnStop" class="sub" disabled>待機を止める</button>
+<button id="btnRec" class="sub">今すぐ録音（手動）</button>
+<button id="btnReport" class="danger">今すぐ通報（手動）</button>
+<button id="btnSep" class="sub">分離デモ（スマホが持ち去られた想定）</button>
+
+<label>録音ワード（変更できます）</label>
+<input id="wRec" value="ソナ、記録して">
+<label>通報ワード（変更できます）</label>
+<input id="wRep" value="ソナ、通報して">
+<label>停止ワード</label>
+<input id="wStop" value="ソナ、終わって">
+<label>連絡先1（家族）</label>
+<input id="c1" value="家族">
+<label>連絡先2（弁護士など）</label>
+<input id="c2" value="弁護士">
+
+<div class="card" style="background:#1d242c;margin-top:16px">
+<h2>記録ログ</h2>
+<div id="log"></div>
+</div>
+<p class="note">
+これはブラウザ版の試作品です。画面を開いている間だけ動作します（常時待機は製品版アプリで実装）。
+録音データはこの端末内だけに残り、外部送信はしません。通報はダミー表示で、実際に110番や連絡先へは送信されません。
+音声認識はネット接続が必要です。
+</p>
+<button class="sub" id="btnBack">天気画面に戻る</button>
+</div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const logEl = $('log');
+let recog = null, listening = false, recording = false, mediaRec = null, chunks = [];
+let pos = null, gadgetPos = null, audioCtx = null, sirenTimer = null;
+
+$('wDate').textContent = new Date().toLocaleDateString('ja-JP',{month:'long',day:'numeric',weekday:'short'});
+
+function log(msg){
+const d = document.createElement('div');
+d.textContent = new Date().toLocaleTimeString('ja-JP') + '　' + msg;
+logEl.prepend(d);
+}
+function setStatus(txt, cls){ const s=$('status'); s.textContent=txt; s.className='st'+(cls?' '+cls:'');}
+
+/* 隠し操作：天気タイトルを5回タップで sona を開く */
+let taps = 0, tapTimer = null;
+$('wTitle').addEventListener('click', () => {
+taps++; clearTimeout(tapTimer); tapTimer = setTimeout(()=>taps=0, 1500);
+if (taps >= 5) { taps = 0; $('weather').classList.add('hidden'); $('sona').classList.remove('hidden'); log('sonaを開きました（隠し操作）');}
+});
+$('btnBack').onclick = () => { $('sona').classList.add('hidden'); $('weather').classList.remove('hidden');};
+
+/* 位置 */
+function getPos(){
+return new Promise(res => {
+if (!navigator.geolocation) return res(null);
+navigator.geolocation.getCurrentPosition(p => { pos = {lat:p.coords.latitude, lng:p.coords.longitude}; res(pos);},
+() => res(null), {enableHighAccuracy:true, timeout:8000});
+});
+}
+
+/* ハッシュ（証拠の改ざん検知用） */
+async function sha256(buf){
+const h = await crypto.subtle.digest('SHA-256', buf);
+return [...new Uint8Array(h)].map(b=>b.toString(16).padStart(2,'0')).join('').slice(0,16) + '…';
+}
+
+/* 録音 */
+async function startRecording(reason){
+if (recording) return;
+try {
+const stream = await navigator.mediaDevices.getUserMedia({audio:true});
+chunks = []; mediaRec = new MediaRecorder(stream);
+mediaRec.ondataavailable = e => { if (e.data.size) chunks.push(e.data);};
+mediaRec.onstop = async () => {
+stream.getTracks().forEach(t=>t.stop());
+const blob = new Blob(chunks, {type: mediaRec.mimeType || 'audio/webm'});
+const hash = await sha256(await blob.arrayBuffer());
+const url = URL.createObjectURL(blob);
+const d = document.createElement('div');
+d.innerHTML = '録音を保存しました（' + Math.round(blob.size/1024) + 'KB／ハッシュ ' + hash + '）';
+const a = document.createElement('audio'); a.controls = true; a.src = url; d.appendChild(a);
+logEl.prepend(d);
+};
+mediaRec.start(10000);
+recording = true;
+const p = await getPos();
+setStatus('録音中…（' + reason + '）', 'rec');
+log('録音開始：' + reason + (p? '／位置 ' + p.lat.toFixed(5) + ',' + p.lng.toFixed(5): '／位置は取得できませんでした'));
+} catch(e) { log('マイクを使えませんでした：' + e.message);}
+}
+function stopRecording(reason){
+if (!recording) return;
+recording = false; try{ mediaRec.stop();}catch(e){}
+setStatus(listening? 'ワード待機中': '待機していません');
+log('録音停止：' + reason);
+}
+
+/* 緊急音（受信側イメージ／通報時の警告音） */
+function siren(sec){
+try {
+audioCtx = audioCtx || new (window.AudioContext||window.webkitAudioContext)();
+const t0 = audioCtx.currentTime; let i = 0;
+clearInterval(sirenTimer);
+sirenTimer = setInterval(() => {
+const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+o.type = 'square'; o.frequency.value = (i % 2 === 0)? 880: 660;
+g.gain.value = 0.06; o.connect(g); g.connect(audioCtx.destination);
+o.start(); o.stop(audioCtx.currentTime + 0.35); i++;
+if (audioCtx.currentTime - t0 > sec) clearInterval(sirenTimer);
+}, 400);
+} catch(e){}
+}
+
+/* 通報 */
+async function doReport(reason){
+await startRecording('通報：' + reason);
+setStatus('通報中：連絡先へ通知しています', 'on');
+siren(4);
+const p = await getPos();
+const loc = p? ('現在位置 ' + p.lat.toFixed(5) + ',' + p.lng.toFixed(5) + '（地図リンク付き）'): '位置は取得できませんでした';
+log('' + $('c1').value + ' へ通知（試作のため実際には送信していません）：緊急事態の発生／' + loc);
+log('' + $('c2').value + ' へ通知（試作のため実際には送信していません）：録音と位置を共有');
+/* 110番カウントダウン（ダミー） */
+const c = $('count'); c.classList.remove('hidden');
+let n = 10; c.textContent = '110番まで ' + n;
+const timer = setInterval(() => {
+n--;
+if (n <= 0) { clearInterval(timer); c.textContent = ''; c.classList.add('hidden'); log('110番に発信した想定です（実際には発信していません）'); setStatus('録音中…（通報済み）','rec');}
+else c.textContent = '110番まで ' + n + '（画面タップで中止）';
+}, 1000);
+c.onclick = () => { clearInterval(timer); c.classList.add('hidden'); log('110番発信を中止しました');};
+}
+
+/* 分離デモ */
+async function doSeparation(){
+const p = await getPos();
+gadgetPos = p;
+log('連携ガジェット（GPS方式）の位置を本人の位置として固定しました' + (p? '：' + p.lat.toFixed(5) + ',' + p.lng.toFixed(5): ''));
+log('スマホだけが別の場所へ移動した想定です');
+log('' + $('c1').value + ' へ：「スマホが持ち主から離れました。スマホの位置に本人がいない可能性があります。本人の位置（ガジェット）を表示します」');
+setStatus('分離を検知：本人の位置はガジェット側です', 'on');
+siren(3);
+}
+
+/* 音声認識 */
+function startListening(){
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+if (!SR) { log('このブラウザは音声認識に対応していません。Chromeで開いてください'); return;}
+recog = new SR();
+recog.lang = 'ja-JP'; recog.continuous = true; recog.interimResults = false;
+recog.onresult = e => {
+const text = e.results[e.results.length-1][0].transcript.replace(/\s/g,'');
+log('聞き取り：' + text);
+const wR = $('wRec').value.replace(/\s/g,''), wP = $('wRep').value.replace(/\s/g,''), wS = $('wStop').value.replace(/\s/g,'');
+if (wP && text.includes(wP)) doReport('通報ワード');
+else if (wR && text.includes(wR)) startRecording('録音ワード');
+else if (wS && text.includes(wS)) stopRecording('停止ワード');
+};
+recog.onend = () => { if (listening) { try{ recog.start();}catch(e){}}};
+recog.onerror = e => { if (e.error!== 'no-speech') log('音声認識エラー：' + e.error);};
+listening = true; recog.start();
+setStatus('ワード待機中'); log('ワード待機を開始しました');
+$('btnListen').disabled = true; $('btnStop').disabled = false;
+}
+function stopListening(){
+listening = false; if (recog) { try{ recog.stop();}catch(e){}}
+stopRecording('待機終了');
+setStatus('待機していません'); log('ワード待機を終了しました');
+$('btnListen').disabled = false; $('btnStop').disabled = true;
+}
+
+$('btnListen').onclick = startListening;
+$('btnStop').onclick = stopListening;
+$('btnRec').onclick = () => recording? stopRecording('手動'): startRecording('手動');
+$('btnReport').onclick = () => doReport('手動ボタン');
+$('btnSep').onclick = doSeparation;
+log('試作品を読み込みました');
+</script>
+</body>
+</html>
