@@ -52,7 +52,13 @@ const HEADERS = { "apikey": ANON_KEY, "Authorization": "Bearer " + ANON_KEY };
 const TYPE_LABEL = {
   "record_start": "録音開始",
   "report": "通報",
-  "audio_uploaded": "録音アップロード"
+  "audio_uploaded": "録音アップロード",
+   "location": "位置（録音中）",
+   "checkin_prompt": "安否確認",
+   "checkin_ok": "安否OK",
+   "checkin_missed": "安否・無応答（1段目）",
+   "checkin_alert": "安否・無応答（2段目）",
+   "test": "テスト"
 };
 
 function fmtTime(iso) {
